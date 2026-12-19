@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SnapClip
+GenericName=Screenshot and clipboard manager
+Comment=Capture, annotate and pin screenshots; clipboard history
+Exec=snapclip
+Icon=snapclip
+Terminal=false
+Categories=Utility;Graphics;
+Keywords=screenshot;screen capture;clipboard;annotate;
+StartupWMClass=snapclip

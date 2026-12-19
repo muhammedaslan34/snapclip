@@ -49,3 +49,19 @@ opt-level = 2
 
 [build-dependencies]
 embed-resource = "3"
+
+[package.metadata.generate-rpm]
+name = "snapclip"
+summary = "Lightweight screenshot tool and clipboard manager"
+license = "Proprietary"
+assets = [
+  { source = "target/release/snapclip", dest = "/usr/bin/snapclip", mode = "755" },
+  { source = "packaging/linux/snapclip.desktop", dest = "/usr/share/applications/snapclip.desktop", mode = "644" },
+  { source = "assets/snapclip-256.png", dest = "/usr/share/icons/hicolor/256x256/apps/snapclip.png", mode = "644" },
+]
+
+[package.metadata.generate-rpm.requires]
+gtk3 = "*"
+libxcb = "*"
+mesa-libgbm = "*"
+libayatana-appindicator-gtk3 = "*"
