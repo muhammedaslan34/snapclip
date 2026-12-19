@@ -156,7 +156,6 @@ pub enum Request {
 }
 
 impl Request {
-    #[cfg_attr(not(windows), allow(dead_code))]
     const ALL: [Request; 3] = [Request::Settings, Request::Capture, Request::Clipboard];
 
     /// Reads `--capture`, `--clipboard` or `--settings` from the command line.
@@ -255,12 +254,69 @@ mod ipc {
 
 #[cfg(not(windows))]
 mod ipc {
+    use std::io::{Read, Write};
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::path::PathBuf;
+    use std::time::Duration;
+
     use super::Request;
 
-    pub fn listen(_on_request: impl Fn(Request) + Send + 'static) {}
+    /// `$XDG_RUNTIME_DIR/snapclip.sock` (a private folder per user); `/tmp` only as a fallback.
+    fn socket_path() -> PathBuf {
+        match std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|p| p.is_dir()) {
+            Some(dir) => dir.join("snapclip.sock"),
+            None => {
+                let user = std::env::var("USER").unwrap_or_else(|_| "user".into());
+                std::env::temp_dir().join(format!("snapclip-{user}.sock"))
+            }
+        }
+    }
 
-    pub fn send(_request: Request) -> bool {
-        false
+    fn word(request: Request) -> &'static str {
+        match request {
+            Request::Settings => "settings",
+            Request::Capture => "capture",
+            Request::Clipboard => "clipboard",
+        }
+    }
+
+    /// Waits for requests from later launches (`snapclip --capture`, bound to a system
+    /// shortcut on Wayland, where apps cannot grab global keys) and passes them to `on_request`.
+    pub fn listen(on_request: impl Fn(Request) + Send + 'static) {
+        let path = socket_path();
+        // The single-instance lock is held by us, so any socket file left here is stale.
+        let _ = std::fs::remove_file(&path);
+        let listener = match UnixListener::bind(&path) {
+            Ok(l) => l,
+            Err(err) => {
+                log::warn!("cannot listen on {}: {err}; later launches will be ignored", path.display());
+                return;
+            }
+        };
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+        std::thread::Builder::new()
+            .name("instance-requests".into())
+            .spawn(move || {
+                for stream in listener.incoming().flatten() {
+                    let _ = stream.set_read_timeout(Some(Duration::from_secs(1)));
+                    let mut text = String::new();
+                    // At most a few bytes: a request word, nothing else.
+                    if stream.take(16).read_to_string(&mut text).is_err() {
+                        continue;
+                    }
+                    match Request::ALL.into_iter().find(|r| word(*r) == text.trim()) {
+                        Some(request) => on_request(request),
+                        None => log::warn!("ignored an unknown request"),
+                    }
+                }
+            })
+            .ok();
+    }
+
+    /// Asks the running instance. Returns false if none is listening.
+    pub fn send(request: Request) -> bool {
+        UnixStream::connect(socket_path()).and_then(|mut s| s.write_all(word(request).as_bytes())).is_ok()
     }
 
     pub fn error_box(message: &str) {

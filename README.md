@@ -76,7 +76,7 @@ Startup flags: `--capture`, `--clipboard`, `--settings`. Each opens that window 
 
 ## Linux limitations
 
-- Global shortcuts work on X11 only. On Wayland, use the tray menu for now. Forwarding `--capture` to an already-running instance is not implemented yet.
+- Global shortcuts work on X11 only: Wayland does not let an app grab keys. On Wayland, bind a system shortcut to a command instead: `snapclip --capture` (screenshot), `snapclip --clipboard` (clipboard history) or `snapclip --settings`. A launch while SnapClip is running is passed to it over a socket in `$XDG_RUNTIME_DIR`; if it is not running, it starts and does the request. On GNOME: Settings → Keyboard → Custom Shortcuts.
 - Auto-paste and auto-scroll are Windows-only. On Linux the item is copied and you paste it yourself.
 
 ## Releasing
